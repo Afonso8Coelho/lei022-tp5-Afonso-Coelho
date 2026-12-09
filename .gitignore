@@ -1,5 +1,20 @@
+
+# Dependências
 node_modules/
+
+# Configurações privadas
 .env
+.env.*
+!.env.example
+
+# Ficheiros gerados
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Sistema operativo
 .DS_Store
-.postman/
-postman/
+Thumbs.db

@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const cors = require('cors')
 const { PrismaClient } = require('@prisma/client');
 const criarHandlerGraphQL = require('./graphql');
 
@@ -8,6 +9,7 @@ const prisma = new PrismaClient();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
+app.use(cors())
 
 function sendError(res, status, title, detail) {
     return res

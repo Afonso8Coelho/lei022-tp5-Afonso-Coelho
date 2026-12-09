@@ -1,225 +1,239 @@
-# TP3 — Persistência e relações na API
+# TP4 — Aplicação Web com React integrada com API REST
 
-LEI022 — Laboratório de Desenvolvimento de Software · 2026/27 · 3.º ano · Trabalho individual
+**LEI022 — Laboratório de Desenvolvimento de Software · 2026/27 · 3.º ano · Trabalho individual**
+
 **Autor:** Afonso Coelho
-**Commit a avaliar:** `<hash>`
 
 ## Descrição
 
-Este projeto evolui a API REST do TP1/TP2 (Node.js e Express), que guardava os dados em memória, para uma solução com persistência relacional em **PostgreSQL**, através do ORM **Prisma**. O domínio e os recursos mantêm-se (items, livros e clientes), foi acrescentada a entidade **Empréstimo**, que relaciona clientes e livros, e o endpoint GraphQL do TP2 passou também a usar a base de dados.
+Este projeto dá continuidade ao desenvolvimento da API REST iniciado nos trabalhos anteriores, acrescentando uma aplicação Web desenvolvida em React.
 
-Após reiniciar a API, os dados permanecem disponíveis.
+A aplicação permite gerir livros, clientes e empréstimos através de uma interface gráfica, comunicando com a API REST desenvolvida em Node.js e Express. Os dados são persistidos numa base de dados PostgreSQL através do Prisma ORM.
+
+O objetivo é disponibilizar uma interface simples e responsiva que permita consultar, criar, editar e eliminar registos, bem como gerir empréstimos e devoluções.
 
 ## Tecnologias utilizadas
 
-- Node.js e Express.js
+### Backend
+- Node.js
+- Express.js
 - PostgreSQL
-- Prisma ORM (modelos, migrações e cliente)
-- GraphQL (`graphql`, `graphql-http`)
-- dotenv (variáveis de ambiente)
-- Postman / Insomnia
+- Prisma ORM
+- GraphQL
+
+### Frontend
+- React
+- Vite
+- JavaScript
+- CSS
+- Fetch API para comunicação com o backend
+
+### Ferramentas
+- Visual Studio Code
+- Postman
+- Git e GitHub
 
 ## Requisitos
 
 - Node.js (versão LTS) e npm
-- PostgreSQL em execução (local ou Docker)
-- Postman ou Insomnia
+- PostgreSQL em execução
+- Navegador Web atualizado
 
 ## Instalação e configuração
 
-1. Entrar na pasta do backend e instalar as dependências:
+### 1. Backend
+
+Entrar na pasta do backend e instalar as dependências:
 
 ```bash
 cd backend
 npm install
 ```
 
-2. Criar o ficheiro de ambiente a partir do exemplo e preencher com os dados do teu PostgreSQL:
+Criar o ficheiro `.env` com a configuração da base de dados:
 
-```bash
-cp .env.example .env
-```
-
-```
+```env
 DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/DBNAME?schema=public"
 PORT=3000
 ```
 
-O ficheiro `.env` não é versionado (está no `.gitignore`). O `.env.example` não contém segredos. Se a password tiver caracteres especiais (`@`, `#`, `/`, `:`), deve ser codificada no URL (ex.: `@` → `%40`).
-
-3. Criar a base de dados (se ainda não existir):
-
-```bash
-psql -U postgres -c "CREATE DATABASE lei022;"
-```
-
-Alternativa com Docker:
-
-```bash
-docker run --name lei022-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=lei022 -p 5432:5432 -d postgres:16
-```
-
-## Migrações
-
-Aplicar as migrações existentes e gerar o cliente Prisma:
+Aplicar as migrações e gerar o cliente Prisma:
 
 ```bash
 npx prisma migrate deploy
 npx prisma generate
-npx prisma migrate status
 ```
 
-O último comando deve indicar `Database schema is up to date!`.
+### 2. Frontend
 
-Para recomeçar com uma base de dados vazia (ambiente de desenvolvimento):
+Abrir outro terminal, entrar na pasta do frontend e instalar as dependências:
 
 ```bash
-npx prisma migrate reset --force --skip-seed
+cd frontend
+npm install
 ```
 
-## Execução
+Criar o ficheiro `.env` com o endereço da API:
+
+```env
+VITE_API_URL=http://localhost:3000/api
+```
+
+O ficheiro `.env` não deve ser partilhado nem enviado para o GitHub. Existe um ficheiro `.env.example` com a configuração de exemplo.
+
+## Execução da aplicação
+
+É necessário manter o backend e o frontend em execução, utilizando dois terminais.
+
+### Terminal 1 — Backend
 
 ```bash
-node server.js
+cd backend
+npm start
 ```
 
-Quando o servidor estiver a funcionar, será apresentada a mensagem:
+A API fica disponível em:
 
-```
-API a executar em http://localhost:3000
-```
+`http://localhost:3000`
 
-A API REST fica em `http://localhost:3000/api/...` e o endpoint GraphQL em `http://localhost:3000/graphql`.
+### Terminal 2 — Frontend
 
-## Modelo de dados
-
-Modelos definidos em `backend/prisma/schema.prisma`:
-
-| Modelo | Campos principais | Restrições |
-|---|---|---|
-| `Item` | `id`, `name` | `name` obrigatório (máx. 100) |
-| `Cliente` | `id`, `nome`, `email`, `estado` (`ativo`/`inativo`), `criadoEm` | `email` único |
-| `Livro` | `id`, `titulo`, `autor`, `estado` (`disponivel`/`emprestado`/`avariado`), `criadoEm` | título único sem distinguir maiúsculas/minúsculas |
-| `Empréstimo` | `id`, `clienteId`, `livroId`, `emprestadoEm`, `devolvidoEm` | chaves estrangeiras para `Cliente` e `Livro` |
-
-### Relações
-
-Relação **N:M** entre `Cliente` e `Livro` através da entidade `Empréstimo` (um cliente pode ter vários empréstimos e um livro pode ser emprestado a vários clientes ao longo do tempo). Cada empréstimo tem duas chaves estrangeiras com `ON DELETE RESTRICT`: não é possível apagar um cliente ou um livro que tenha empréstimos associados.
-
-### Regras protegidas pela base de dados
-
-Além da validação da API, as seguintes regras são garantidas pelo PostgreSQL (migração `prisma/migrations/*_init/migration.sql`):
-
-- `Cliente.email` único (índice único).
-- Título de livro único sem distinguir maiúsculas/minúsculas (índice único em `LOWER("titulo")`).
-- Um livro só pode ter um empréstimo ativo de cada vez (índice único parcial em `livroId` onde `devolvidoEm IS NULL`).
-- `CHECK` para título, autor e nome não vazios.
-- `CHECK` para a data de devolução não ser anterior à data de empréstimo.
-- Chaves estrangeiras com `ON DELETE RESTRICT`.
-
-## Endpoints REST
-
-**Items:** `GET /api/items` (filtro `name`, ordenação `sort`/`order`, paginação `page`/`limit`), `GET /api/items/:id`, `POST /api/items`, `PUT /api/items/:id`, `DELETE /api/items/:id`
-
-**Livros:** `GET /api/livros`, `GET /api/livros/:id`, `POST /api/livros`, `PUT /api/livros/:id`, `DELETE /api/livros/:id`, `GET /api/livros/:id/emprestimos`
-
-**Clientes:** `GET /api/clientes`, `GET /api/clientes/:id`, `POST /api/clientes`, `PUT /api/clientes/:id`, `DELETE /api/clientes/:id`, `GET /api/clientes/:id/emprestimos`
-
-**Empréstimos (relação e transações):** `GET /api/emprestimos`, `GET /api/emprestimos/:id`, `POST /api/emprestimos`, `POST /api/emprestimos/:id/devolver`
-
-## Operações transacionais
-
-As operações que exigem várias alterações dependentes são executadas com `prisma.$transaction`:
-
-- **Emprestar (`POST /api/emprestimos`):** valida o cliente (existe e está ativo), marca o livro como `emprestado` (atualização condicional apenas se estiver `disponivel`) e cria o empréstimo.
-- **Devolver (`POST /api/emprestimos/:id/devolver`):** verifica que o empréstimo não foi devolvido, repõe o livro como `disponivel` e regista `devolvidoEm`.
-
-Se qualquer passo falhar, nenhuma alteração é guardada.
-
-## Tratamento de erros
-
-O formato de erro do TP1 mantém-se (`application/problem+json`):
-
-```json
-{ "status": 404, "title": "Não encontrado", "detail": "Não existe livro com id 9999" }
+```bash
+cd frontend
+npm run dev
 ```
 
-| Situação | Origem | Resposta |
-|---|---|---|
-| Dados inválidos, id não numérico, JSON malformado | Validação da API | 400 |
-| Registo inexistente | Validação da API ou Prisma `P2025` | 404 |
-| Valor duplicado (email, título) | Prisma `P2002` | 409 |
-| Violação de integridade (apagar registo com empréstimos) | Prisma `P2003` | 409 |
-| Livro indisponível, empréstimo já devolvido | Regra de negócio | 409 |
-| Valor viola um `CHECK` da base de dados | PostgreSQL | 400 |
-| Erro inesperado | — | 500 |
+A aplicação Web fica disponível em:
 
-## GraphQL (TP2)
+`http://localhost:5173`
 
-O endpoint `/graphql` mantém o contrato do TP2 (`schema.graphql`), mas os resolvers passaram a usar o Prisma:
+## Funcionalidades implementadas
 
-- Queries: `livros(estado: Estado)`, `livro(id: Int!)`
-- Mutations: `createLivro`, `updateLivro`
-- Códigos de erro (`extensions.code`): `BAD_USER_INPUT`, `NOT_FOUND`, `CONFLICT`
+### Dashboard
 
-## Testes e evidências
+- Apresentação de estatísticas da aplicação.
+- Número total de livros.
+- Número total de clientes.
+- Número total de empréstimos.
+- Navegação entre as diferentes áreas da aplicação.
 
-A coleção Postman está em `tests/LEI022-TP3.postman_collection.json`.
+### Gestão de livros
 
-**Como repetir os testes:**
+- Consultar a lista de livros.
+- Pesquisar livros pelo título ou autor.
+- Adicionar novos livros.
+- Editar livros existentes.
+- Eliminar livros.
+- Consultar o estado de cada livro.
 
-1. Repor a base de dados vazia: `npx prisma migrate reset --force --skip-seed`
-2. Arrancar o servidor: `node server.js`
-3. No Postman: Import → selecionar a coleção. Confirmar a variável `baseUrl = http://localhost:3000`.
-4. Executar a coleção com o **Collection Runner**, pela ordem das pastas.
+### Gestão de clientes
 
-**Pastas da coleção:**
+- Consultar a lista de clientes.
+- Pesquisar clientes pelo nome ou email.
+- Adicionar novos clientes.
+- Editar clientes existentes.
+- Eliminar clientes.
+- Consultar o estado de cada cliente.
 
-| Pasta | O que verifica | Esperado |
-|---|---|---|
-| 01 - Livros (CRUD) | Criar, listar, obter, atualizar, apagar | 201, 200, 200, 200, 204 |
-| 02 - Clientes (CRUD) | Criar, listar, obter, atualizar | 201, 200, 200, 200 |
-| 03 - Items (CRUD) | Criar, listar, obter, atualizar, apagar | 201, 200, 200, 200, 204 |
-| 04 - Relações e transações | Emprestar, consultar relações, devolver | 201, 200, 200, 200, 200 |
-| 05 - Entradas inválidas | Campos em falta, estado inválido, email inválido, id inválido, JSON malformado | 400 |
-| 06 - Registos inexistentes | Livro, cliente e rota inexistentes | 404 |
-| 07 - Conflitos de integridade | Título e email duplicados, livro indisponível, apagar com empréstimos, dupla devolução | 409 |
-| 08 - GraphQL sobre a BD | Seleção de campos, criação, `NOT_FOUND`, `CONFLICT`, `BAD_USER_INPUT` | `data` ou `errors[0].extensions.code` |
-| 09 - Persistência após reinício | Listar antes e depois de reiniciar o servidor | Dados iguais |
+### Gestão de empréstimos
 
-**Resultados:** `<preencher: nº de pedidos executados, nº de testes aprovados, e referência às capturas de ecrã em tests/evidencias/>`
+- Consultar os empréstimos existentes.
+- Criar novos empréstimos.
+- Selecionar clientes e livros disponíveis.
+- Registar a devolução de livros.
+- Consultar o estado dos empréstimos.
 
-**Persistência após reinício:** foram criados dados, o servidor foi parado (Ctrl+C) e arrancado de novo com `node server.js`, e o `GET /api/livros` devolveu os mesmos dados. `<referência às capturas>`
+## Comunicação com a API
+
+A comunicação entre o frontend e o backend é realizada através de pedidos HTTP utilizando a Fetch API.
+
+A lógica de comunicação está centralizada no ficheiro:
+
+`frontend/src/services/api.js`
+
+O endereço da API é configurado através da variável de ambiente `VITE_API_URL`, evitando a repetição de URLs no código.
+
+Os pedidos permitem consultar e alterar os dados, mantendo a aplicação sincronizada com a base de dados.
+
+## Endpoints REST utilizados
+
+**Livros:**
+
+- `GET /api/livros`
+- `GET /api/livros/:id`
+- `POST /api/livros`
+- `PUT /api/livros/:id`
+- `DELETE /api/livros/:id`
+
+**Clientes:**
+
+- `GET /api/clientes`
+- `GET /api/clientes/:id`
+- `POST /api/clientes`
+- `PUT /api/clientes/:id`
+- `DELETE /api/clientes/:id`
+
+**Empréstimos:**
+
+- `GET /api/emprestimos`
+- `GET /api/emprestimos/:id`
+- `POST /api/emprestimos`
+- `POST /api/emprestimos/:id/devolver`
 
 ## Estrutura do projeto
 
-```
-lei022-tp2-Afonso-Coelho/
+```text
+lei022-tp4-Afonso-Coelho/
 │
 ├── backend/
 │   ├── server.js
-│   ├── db.js
 │   ├── graphql/
-│   │   └── index.js
-│   ├── schema.graphql
-│   ├── prisma.config.ts
 │   ├── prisma/
-│   │   ├── schema.prisma
-│   │   └── migrations/
-│   ├── .env.example
 │   ├── package.json
-│   └── package-lock.json
+│   └── .env.example
+│
+├── frontend/
+│   ├── src/
+│   │   ├── pages/
+│   │   │   ├── Livros.jsx
+│   │   │   ├── Clientes.jsx
+│   │   │   └── Emprestimos.jsx
+│   │   ├── services/
+│   │   │   └── api.js
+│   │   ├── App.jsx
+│   │   ├── App.css
+│   │   └── index.css
+│   ├── .env.example
+│   └── package.json
 │
 ├── tests/
-│   └── LEI022-TP3.postman_collection.json
-│
+├── .gitignore
 └── README.md
 ```
 
+## Testes e validação
+
+A aplicação deve ser testada com o backend em execução.
+
+Os principais testes de integração incluem:
+
+- Consultar os livros, clientes e empréstimos.
+- Criar um livro e confirmar que aparece na lista.
+- Editar os dados de um livro.
+- Eliminar um livro.
+- Criar e editar clientes.
+- Criar um empréstimo.
+- Registar a devolução de um livro.
+- Confirmar que os dados permanecem guardados após atualizar a página.
+- Verificar o comportamento da aplicação quando a API não está disponível.
+- Testar a apresentação em diferentes tamanhos de ecrã.
+
+**Resultados dos testes:** a preencher após a realização e validação dos testes finais.
+
 ## Declaração de utilização de Inteligência Artificial
 
-Durante o desenvolvimento deste trabalho foi utilizada Inteligência Artificial (Claude, da Anthropic) como ferramenta de apoio.
+Durante o desenvolvimento deste trabalho foi utilizada Inteligência Artificial como ferramenta de apoio.
 
-A IA foi utilizada para esclarecimento de dúvidas e compreensão de conceitos (Prisma, migrações, transações), apoio na estrutura do esquema e das migrações, identificação e correção de erros (configuração da ligação à base de dados, erros de migração), sugestão da estrutura da coleção de testes e apoio na organização da documentação.
+A IA foi utilizada para esclarecimento de dúvidas, apoio na implementação da aplicação React, organização dos componentes, comunicação com a API REST, identificação e correção de erros e melhoria da documentação.
 
-O código sugerido foi analisado, adaptado ao domínio do projeto e testado pelo aluno. As migrações foram aplicadas e verificadas na base de dados, e os testes foram executados e os resultados validados pelo aluno, que é responsável pela solução final.
+O código sugerido foi analisado e adaptado ao projeto. O aluno é responsável pela solução final e pela validação do seu funcionamento.
