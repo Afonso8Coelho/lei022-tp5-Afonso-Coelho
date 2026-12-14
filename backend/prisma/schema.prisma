@@ -7,6 +7,20 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique @db.VarChar(254)
+  passwordHash String    @db.VarChar(255)
+  role         Role      @default(USER)
+  criadoEm     DateTime  @default(now())
+  clientes     Cliente[]
+}
+
 enum EstadoLivro {
   disponivel
   emprestado
@@ -28,8 +42,12 @@ model Cliente {
   nome        String        @db.VarChar(100)
   email       String        @unique @db.VarChar(150)
   estado      EstadoCliente @default(ativo)
+  ownerId     Int?
+  owner       User?         @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   criadoEm    DateTime      @default(now())
   emprestimos Emprestimo[]
+
+  @@index([ownerId])
 }
 
 model Livro {

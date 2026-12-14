@@ -1,239 +1,236 @@
-# TP4 — Aplicação Web com React integrada com API REST
+# TP5 — Segurança Aplicacional
 
-**LEI022 — Laboratório de Desenvolvimento de Software · 2026/27 · 3.º ano · Trabalho individual**
-
+**LEI022 — Laboratório de Desenvolvimento de Software · 2026/27**
 **Autor:** Afonso Coelho
 
-## Descrição
+## 1. Descrição
 
-Este projeto dá continuidade ao desenvolvimento da API REST iniciado nos trabalhos anteriores, acrescentando uma aplicação Web desenvolvida em React.
+Continuação da aplicação BookWise desenvolvida nos TP1–TP4. A aplicação permite gerir livros, clientes e empréstimos através de uma API Node.js/Express, Prisma, PostgreSQL e uma interface React.
 
-A aplicação permite gerir livros, clientes e empréstimos através de uma interface gráfica, comunicando com a API REST desenvolvida em Node.js e Express. Os dados são persistidos numa base de dados PostgreSQL através do Prisma ORM.
+O TP5 acrescenta autenticação, autorização por papéis (RBAC), controlo de propriedade dos clientes e respetivos empréstimos, validação defensiva, proteção das APIs e integração do fluxo de sessão no frontend.
 
-O objetivo é disponibilizar uma interface simples e responsiva que permita consultar, criar, editar e eliminar registos, bem como gerir empréstimos e devoluções.
+## 2. Tecnologias
 
-## Tecnologias utilizadas
+- Backend: Node.js, Express 5, Prisma 6, PostgreSQL, GraphQL.
+- Autenticação: JWT HS256 num cookie `HttpOnly`, `SameSite=Lax`, com validade de 1 hora.
+- Passwords: bcryptjs com fator de custo 12.
+- Frontend: React 19, Vite e Fetch API.
+- Testes: Postman e testes manuais de segurança em ambiente local.
+
+## 3. Instalação
+
+Requisitos: Node.js LTS, npm e PostgreSQL.
 
 ### Backend
-- Node.js
-- Express.js
-- PostgreSQL
-- Prisma ORM
-- GraphQL
-
-### Frontend
-- React
-- Vite
-- JavaScript
-- CSS
-- Fetch API para comunicação com o backend
-
-### Ferramentas
-- Visual Studio Code
-- Postman
-- Git e GitHub
-
-## Requisitos
-
-- Node.js (versão LTS) e npm
-- PostgreSQL em execução
-- Navegador Web atualizado
-
-## Instalação e configuração
-
-### 1. Backend
-
-Entrar na pasta do backend e instalar as dependências:
 
 ```bash
 cd backend
 npm install
 ```
 
-Criar o ficheiro `.env` com a configuração da base de dados:
+Criar `backend/.env` a partir de `.env.example` e preencher os valores locais:
 
 ```env
 DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/DBNAME?schema=public"
 PORT=3000
+JWT_SECRET="uma-chave-aleatoria-com-pelo-menos-32-caracteres"
+FRONTEND_ORIGIN="http://localhost:5173"
+NODE_ENV=development
+ADMIN_EMAIL="admin@example.com"
+ADMIN_PASSWORD="uma-password-forte-com-pelo-menos-12-caracteres"
 ```
 
-Aplicar as migrações e gerar o cliente Prisma:
+`DATABASE_URL` e `JWT_SECRET` são obrigatórios. A aplicação termina o arranque com erro se estiverem ausentes ou se `JWT_SECRET` tiver menos de 32 caracteres.
+
+Aplicar as migrações e gerar o Prisma Client:
 
 ```bash
 npx prisma migrate deploy
 npx prisma generate
 ```
 
-### 2. Frontend
+Criar a conta administrativa (a palavra-passe é lida do ambiente e guardada apenas como hash):
 
-Abrir outro terminal, entrar na pasta do frontend e instalar as dependências:
+```bash
+npm run create-admin
+```
+
+Iniciar a API:
+
+```bash
+npm start
+```
+
+API: `http://localhost:3000`.
+
+### Frontend
+
+Noutro terminal:
 
 ```bash
 cd frontend
 npm install
 ```
 
-Criar o ficheiro `.env` com o endereço da API:
+Criar `frontend/.env` com:
 
 ```env
 VITE_API_URL=http://localhost:3000/api
 ```
 
-O ficheiro `.env` não deve ser partilhado nem enviado para o GitHub. Existe um ficheiro `.env.example` com a configuração de exemplo.
-
-## Execução da aplicação
-
-É necessário manter o backend e o frontend em execução, utilizando dois terminais.
-
-### Terminal 1 — Backend
+Iniciar:
 
 ```bash
-cd backend
-npm start
-```
-
-A API fica disponível em:
-
-`http://localhost:3000`
-
-### Terminal 2 — Frontend
-
-```bash
-cd frontend
 npm run dev
 ```
 
-A aplicação Web fica disponível em:
+Frontend: `http://localhost:5173`.
 
-`http://localhost:5173`
+## 4. Contas e papéis
 
-## Funcionalidades implementadas
+- `USER`: conta criada pelo formulário de registo. Pode consultar livros, gerir apenas os clientes que criou e consultar/criar/devolver empréstimos associados aos seus clientes.
+- `ADMIN`: conta criada através de `npm run create-admin`. Pode gerir livros, consultar e gerir todos os clientes e empréstimos, e executar operações administrativas.
 
-### Dashboard
+O papel é atribuído no servidor. O registo público cria sempre `USER`; o cliente não pode escolher `role`, `ownerId` ou `isAdmin`.
 
-- Apresentação de estatísticas da aplicação.
-- Número total de livros.
-- Número total de clientes.
-- Número total de empréstimos.
-- Navegação entre as diferentes áreas da aplicação.
+## 5. Tabela de permissões
 
-### Gestão de livros
+| Operação | Público | USER | ADMIN |
+|---|---:|---:|---:|
+| Registo / login | Sim | Sim | Sim |
+| Consultar livros | Sim | Sim | Sim |
+| Criar/editar/eliminar livros | Não | Não | Sim |
+| Consultar clientes | Não | Apenas próprios | Todos |
+| Criar cliente | Não | Sim, fica associado à conta | Sim, fica associado à conta |
+| Editar/eliminar cliente | Não | Apenas próprios | Todos |
+| Consultar empréstimos | Não | Apenas próprios | Todos |
+| Criar/devolver empréstimo | Não | Apenas para clientes próprios | Sim |
+| Mutação GraphQL de livros | Não | Não | Sim |
 
-- Consultar a lista de livros.
-- Pesquisar livros pelo título ou autor.
-- Adicionar novos livros.
-- Editar livros existentes.
-- Eliminar livros.
-- Consultar o estado de cada livro.
+As verificações são executadas no backend. Esconder botões no React é apenas uma adaptação da interface e não é considerado controlo de segurança.
 
-### Gestão de clientes
+## 6. Autenticação e sessão
 
-- Consultar a lista de clientes.
-- Pesquisar clientes pelo nome ou email.
-- Adicionar novos clientes.
-- Editar clientes existentes.
-- Eliminar clientes.
-- Consultar o estado de cada cliente.
+Foi escolhido JWT stateless, assinado com HS256. O token contém apenas `sub`, `role` e `exp`; a identidade e o papel efetivos são confirmados no servidor através do utilizador guardado na base de dados.
 
-### Gestão de empréstimos
+O JWT é enviado num cookie `HttpOnly` e `SameSite=Lax`, não sendo acessível ao JavaScript do frontend. Em produção, com `NODE_ENV=production`, o cookie também recebe `Secure` e a aplicação deve ser servida por HTTPS. O frontend usa `credentials: 'include'` nos pedidos.
 
-- Consultar os empréstimos existentes.
-- Criar novos empréstimos.
-- Selecionar clientes e livros disponíveis.
-- Registar a devolução de livros.
-- Consultar o estado dos empréstimos.
+Fluxo:
 
-## Comunicação com a API
+1. O utilizador envia email e palavra-passe para `POST /api/auth/login`.
+2. O servidor normaliza o email e compara a palavra-passe com o hash bcrypt.
+3. Se as credenciais forem válidas, emite o JWT e envia-o no cookie HttpOnly.
+4. Nos pedidos seguintes, o middleware valida assinatura, algoritmo e expiração e carrega o utilizador da base de dados.
+5. O logout limpa o cookie no navegador. A credencial expira também ao fim de uma hora.
 
-A comunicação entre o frontend e o backend é realizada através de pedidos HTTP utilizando a Fetch API.
+Como proteção adicional para pedidos que alteram estado, o backend valida o cabeçalho `Origin` quando este existe e só aceita origens configuradas em `FRONTEND_ORIGIN`. A política `SameSite=Lax` complementa esta validação contra CSRF.
 
-A lógica de comunicação está centralizada no ficheiro:
+## 7. Proteções implementadas
 
-`frontend/src/services/api.js`
+- Middleware de autenticação: pedidos protegidos sem sessão válida recebem `401`.
+- RBAC: operações reservadas a administradores devolvem `403` a utilizadores comuns.
+- Ownership: consultas e alterações de clientes e empréstimos de `USER` filtram pela identidade autenticada (`ownerId = req.user.id`).
+- Mass Assignment: cada operação de escrita aceita uma allowlist explícita de campos e rejeita propriedades adicionais com `400`.
+- Validação sintática e semântica: validação de email, palavra-passe, tipos, estados, identificadores, limites de texto e relações de negócio.
+- APIs públicas: projeção explícita de campos e paginação com limite máximo de 50 registos.
+- Limites: JSON limitado a 20 KB e rate limiting nos endpoints de registo/login.
+- CORS: origens permitidas definidas em `FRONTEND_ORIGIN`, com credenciais.
+- Segredos: `.env` está excluído do Git; `.env.example` contém apenas valores fictícios.
+- Erros: respostas públicas controladas, sem stack traces nem detalhes SQL. Passwords e tokens não são registados.
+- Cabeçalhos: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy`.
+- Prisma ORM: consultas parametrizadas; não é construída SQL dinâmica a partir de entradas do utilizador.
 
-O endereço da API é configurado através da variável de ambiente `VITE_API_URL`, evitando a repetição de URLs no código.
+## 8. Vulnerabilidades analisadas
 
-Os pedidos permitem consultar e alterar os dados, mantendo a aplicação sincronizada com a base de dados.
+### 8.1 Broken Access Control / IDOR
 
-## Endpoints REST utilizados
+- **Causa raiz:** identificar um recurso apenas pelo ID recebido no URL, sem confirmar se pertence ao utilizador autenticado.
+- **Componente afetado:** endpoints REST de clientes e empréstimos.
+- **Correção:** para `USER`, as consultas de detalhe, atualização, eliminação e empréstimos usam simultaneamente o ID e a propriedade (`ownerId: req.user.id`, incluindo a relação `cliente.ownerId`). O ID enviado pelo cliente nunca determina a propriedade.
+- **Teste local:** criar duas contas USER (A e B); criar um cliente com A; autenticar B e tentar `GET`, `PUT` e `DELETE /api/clientes/{id-de-A}`. Resultado esperado: `404`, sem leitura ou alteração. Repetir com A: a operação sobre o seu próprio cliente deve funcionar.
 
-**Livros:**
+### 8.2 Mass Assignment
 
-- `GET /api/livros`
-- `GET /api/livros/:id`
-- `POST /api/livros`
-- `PUT /api/livros/:id`
-- `DELETE /api/livros/:id`
+- **Causa raiz:** encaminhar diretamente `req.body` para o Prisma poderia permitir que o cliente alterasse propriedades internas, como `role` ou `ownerId`.
+- **Componente afetado:** registo e operações de criação/atualização de clientes e livros.
+- **Correção:** `validarCampos` compara as propriedades recebidas com uma allowlist específica. O `ownerId` é sempre definido a partir de `req.user.id`; o papel do registo é sempre `USER`.
+- **Teste local:** autenticado como USER, enviar `POST /api/clientes` com `nome`, `email`, `estado` e `ownerId` de outra conta. Resultado esperado: `400`; nenhum cliente é criado e a propriedade não pode ser alterada. Enviar `role: "ADMIN"` no registo também deve ser rejeitado.
 
-**Clientes:**
+## 9. Endpoints principais
 
-- `GET /api/clientes`
+### Autenticação
+
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `POST /api/auth/logout`
+- `GET /api/auth/me`
+
+### Livros
+
+- `GET /api/livros?page=1&limit=20` (público)
+- `GET /api/livros/:id` (público)
+- `POST /api/livros`, `PUT /api/livros/:id`, `DELETE /api/livros/:id` (ADMIN)
+
+### Clientes
+
+- `GET /api/clientes?page=1&limit=20`
 - `GET /api/clientes/:id`
 - `POST /api/clientes`
 - `PUT /api/clientes/:id`
 - `DELETE /api/clientes/:id`
 
-**Empréstimos:**
+### Empréstimos
 
-- `GET /api/emprestimos`
+- `GET /api/emprestimos?page=1&limit=20`
 - `GET /api/emprestimos/:id`
 - `POST /api/emprestimos`
 - `POST /api/emprestimos/:id/devolver`
 
-## Estrutura do projeto
+## 10. Testes e evidências
 
-```text
-lei022-tp4-Afonso-Coelho/
-│
-├── backend/
-│   ├── server.js
-│   ├── graphql/
-│   ├── prisma/
-│   ├── package.json
-│   └── .env.example
-│
-├── frontend/
-│   ├── src/
-│   │   ├── pages/
-│   │   │   ├── Livros.jsx
-│   │   │   ├── Clientes.jsx
-│   │   │   └── Emprestimos.jsx
-│   │   ├── services/
-│   │   │   └── api.js
-│   │   ├── App.jsx
-│   │   ├── App.css
-│   │   └── index.css
-│   ├── .env.example
-│   └── package.json
-│
-├── tests/
-├── .gitignore
-└── README.md
+Depois de instalar dependências e executar `npx prisma generate`, correr os testes unitários de assinatura/expiração JWT:
+
+```bash
+cd backend
+npm test
 ```
 
-## Testes e validação
+A coleção `tests/TP5-Seguranca.postman_collection.json` contém também os testes locais de autenticação, RBAC, IDOR e Mass Assignment. Configurar as variáveis da coleção e executar os pedidos pela ordem indicada.
 
-A aplicação deve ser testada com o backend em execução.
+Executar os restantes testes manuais com a API e a base de dados locais. Não usar contas, passwords ou tokens reais nas capturas de ecrã.
 
-Os principais testes de integração incluem:
+| Cenário | Papel/ator | Resultado esperado |
+|---|---|---|
+| Registo válido | Público | `201`, cria USER |
+| Registo com email inválido/password curta | Público | `400` |
+| Login válido | USER/ADMIN | `200`, cookie de sessão |
+| Password errada/email inexistente | Público | `401`, mensagem genérica |
+| Rota protegida sem cookie | Público | `401` |
+| Cookie adulterado/expirado | Público | `401` |
+| Criar livro | USER | `403` |
+| Criar livro | ADMIN | `201` |
+| Consultar cliente próprio | USER dono | `200` |
+| Consultar cliente de outro USER | USER não dono | `404` |
+| Alterar `ownerId` no body | USER | `400` |
+| Registo com `role: ADMIN` | Público | `400` |
+| Pedido JSON superior a 20 KB | Qualquer | `413`/erro de payload |
+| Logout | USER/ADMIN | `204`, cookie removido |
 
-- Consultar os livros, clientes e empréstimos.
-- Criar um livro e confirmar que aparece na lista.
-- Editar os dados de um livro.
-- Eliminar um livro.
-- Criar e editar clientes.
-- Criar um empréstimo.
-- Registar a devolução de um livro.
-- Confirmar que os dados permanecem guardados após atualizar a página.
-- Verificar o comportamento da aplicação quando a API não está disponível.
-- Testar a apresentação em diferentes tamanhos de ecrã.
+As evidências finais devem incluir capturas do login, sessão ativa, logout, acesso recusado e testes Postman de IDOR e Mass Assignment. Preencher o resultado obtido após executar os testes no ambiente local.
 
-**Resultados dos testes:** a preencher após a realização e validação dos testes finais.
+## 11. Git e entregáveis
 
-## Declaração de utilização de Inteligência Artificial
+O projeto mantém a estrutura e o histórico Git do TP4. Antes da entrega:
 
-Durante o desenvolvimento deste trabalho foi utilizada Inteligência Artificial como ferramenta de apoio.
+```bash
+git status
+git add .
+git commit -m "TP5: implementa segurança aplicacional"
+git push origin main
+```
 
-A IA foi utilizada para esclarecimento de dúvidas, apoio na implementação da aplicação React, organização dos componentes, comunicação com a API REST, identificação e correção de erros e melhoria da documentação.
+O `.env` e `node_modules` não devem ser enviados para o GitHub. Registar no relatório/entrega o SHA do commit final.
 
-O código sugerido foi analisado e adaptado ao projeto. O aluno é responsável pela solução final e pela validação do seu funcionamento.
+## 12. Declaração de utilização de IA
+
+Foi utilizada Inteligência Artificial como ferramenta de apoio à análise do enunciado, implementação e revisão de mecanismos de autenticação/autorização, validação, testes e documentação. A solução final deve ser executada, compreendida e validada pelo aluno antes da entrega.

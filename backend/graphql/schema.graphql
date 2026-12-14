@@ -13,7 +13,7 @@ type Livro {
 }
 
 type Query {
-  livros(estado: Estado): [Livro!]!
+  livros(estado: Estado, page: Int = 1, limit: Int = 20): [Livro!]!
   livro(id: Int!): Livro
 }
 

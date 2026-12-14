@@ -1,8 +1,8 @@
 
 import { useEffect, useState } from 'react'
-import { pedidoAPI } from '../services/api'
+import { pedidoAPI, itensDaPagina } from '../services/api'
 
-function Livros() {
+function Livros({ role }) {
   const [livros, setLivros] = useState([])
   const [pesquisa, setPesquisa] = useState('')
   const [aCarregar, setACarregar] = useState(true)
@@ -22,7 +22,7 @@ function Livros() {
       setACarregar(true)
       setErro('')
       const dados = await pedidoAPI('/livros')
-      setLivros(dados)
+      setLivros(itensDaPagina(dados))
     } catch (error) {
       setErro(error.message)
     } finally {
@@ -119,9 +119,9 @@ function Livros() {
           <p>Consulta e gere os livros da biblioteca.</p>
         </div>
 
-        <button className="btn-primary" onClick={abrirNovoLivro}>
+        {role === 'ADMIN' && <button className="btn-primary" onClick={abrirNovoLivro}>
           + Adicionar livro
-        </button>
+        </button>}
       </div>
 
       <div className="livros-search">
@@ -163,17 +163,10 @@ function Livros() {
               <p className="livro-autor">{livro.autor}</p>
               <p className="livro-id">Livro #{livro.id}</p>
 
-              <div className="livro-acoes">
-                <button onClick={() => abrirEdicao(livro)}>
-                  Editar
-                </button>
-                <button
-                  className="btn-eliminar"
-                  onClick={() => eliminarLivro(livro.id)}
-                >
-                  Eliminar
-                </button>
-              </div>
+              {role === 'ADMIN' && <div className="livro-acoes">
+                <button onClick={() => abrirEdicao(livro)}>Editar</button>
+                <button className="btn-eliminar" onClick={() => eliminarLivro(livro.id)}>Eliminar</button>
+              </div>}
             </article>
           ))}
         </div>

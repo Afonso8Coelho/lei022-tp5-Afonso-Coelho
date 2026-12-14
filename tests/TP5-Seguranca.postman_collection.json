@@ -1,0 +1,252 @@
+{
+  "info": {
+    "name": "LEI022 TP5 - Segurança Aplicacional",
+    "description": "Testes locais de autenticação, RBAC, ownership/IDOR e Mass Assignment. Configurar baseUrl, adminEmail e adminPassword nas variáveis da coleção. O Postman deve manter os cookies para localhost.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@example.com"
+    },
+    {
+      "key": "adminPassword",
+      "value": "change-this-password"
+    },
+    {
+      "key": "userAEmail",
+      "value": "user-a@example.com"
+    },
+    {
+      "key": "userAPassword",
+      "value": "password-user-a-123"
+    },
+    {
+      "key": "userBEmail",
+      "value": "user-b@example.com"
+    },
+    {
+      "key": "userBPassword",
+      "value": "password-user-b-123"
+    },
+    {
+      "key": "clienteAId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Registar USER A",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{userAEmail}}\",\n  \"password\": \"{{userAPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Registo criado como USER', function () { pm.response.to.have.status(201); pm.expect(pm.response.json().user.role).to.eql('USER'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Criar cliente próprio (USER A)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nome\": \"Cliente de teste A\",\n  \"email\": \"cliente-a@example.com\",\n  \"estado\": \"ativo\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/clientes"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Cliente criado', function () { pm.response.to.have.status(201); pm.collectionVariables.set('clienteAId', pm.response.json().id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Registar USER B",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{userBEmail}}\",\n  \"password\": \"{{userBPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Registo B criado como USER', function () { pm.response.to.have.status(201); pm.expect(pm.response.json().user.role).to.eql('USER'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Login USER B (para testar IDOR)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{userBEmail}}\",\n  \"password\": \"{{userBPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Login B válido', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - IDOR: USER B tenta ler cliente de A (esperado 404)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/clientes/{{clienteAId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Ownership bloqueia leitura alheia', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Mass Assignment: tentar definir ownerId (esperado 400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nome\": \"Tentativa de alteração\",\n  \"email\": \"mass-assignment@example.com\",\n  \"estado\": \"ativo\",\n  \"ownerId\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/clientes"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Campo privilegiado rejeitado', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Login ADMIN",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Login ADMIN válido', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().user.role).to.eql('ADMIN'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

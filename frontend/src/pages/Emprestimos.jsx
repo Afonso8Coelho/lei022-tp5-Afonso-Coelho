@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { pedidoAPI } from '../services/api'
+import { pedidoAPI, itensDaPagina } from '../services/api'
 
 function Emprestimos() {
   const [emprestimos, setEmprestimos] = useState([])
@@ -29,9 +29,9 @@ function Emprestimos() {
           pedidoAPI('/livros'),
         ])
 
-      setEmprestimos(dadosEmprestimos)
-      setClientes(dadosClientes)
-      setLivros(dadosLivros)
+      setEmprestimos(itensDaPagina(dadosEmprestimos))
+      setClientes(itensDaPagina(dadosClientes))
+      setLivros(itensDaPagina(dadosLivros))
     } catch (error) {
       setErro(error.message)
     } finally {

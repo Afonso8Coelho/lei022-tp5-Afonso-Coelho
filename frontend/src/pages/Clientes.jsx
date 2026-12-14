@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { pedidoAPI } from '../services/api'
+import { pedidoAPI, itensDaPagina } from '../services/api'
 
 function Clientes() {
   const [clientes, setClientes] = useState([])
@@ -22,7 +22,7 @@ function Clientes() {
       setACarregar(true)
       setErro('')
       const dados = await pedidoAPI('/clientes')
-      setClientes(dados)
+      setClientes(itensDaPagina(dados))
     } catch (error) {
       setErro(error.message)
     } finally {
